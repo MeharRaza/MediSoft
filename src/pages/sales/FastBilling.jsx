@@ -1506,7 +1506,7 @@ export default function FastBilling() {
           {searchResults.length > 0 && (
             <div 
               ref={searchDropdownRef}
-              className="absolute top-full left-5 right-5 bg-white border border-[#c3c6d5] rounded-lg shadow-xl z-30 max-h-64 overflow-y-auto"
+              className="absolute top-full left-5 right-5 bg-white border border-[#c3c6d5] rounded-lg shadow-xl z-30 max-h-[350px] overflow-y-auto"
             >
               {searchResults.map((p, idx) => {
                 // Current active batch stock
@@ -1524,52 +1524,71 @@ export default function FastBilling() {
                 <button 
                   key={p.id} 
                   onClick={() => addItem(p)}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors border-b border-[#eceef0] last:border-0 ${
+                  className={`w-full flex items-center justify-between px-3.5 py-1.5 text-left transition-colors border-b border-[#eceef0] last:border-0 ${
                     idx === selectedIndex 
                       ? 'bg-[#003c90] text-white' 
                       : 'hover:bg-[#f2f4f6]'
                   }`}
                 >
-                  <div>
-                    <p className={`text-[13px] font-semibold ${idx === selectedIndex ? 'text-white' : 'text-[#191c1e]'}`}>
-                      {p.name}
-                    </p>
-                    <p className={`text-[11px] ${idx === selectedIndex ? 'text-white/80' : 'text-[#737784]'}`}>
-                      {p.company_name || 'N/A'}
+                  <div className="flex-1 min-w-0 pr-3">
+                    {/* Line 1: Medicine name, pills per box, rack */}
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[12.5px] font-semibold truncate ${idx === selectedIndex ? 'text-white' : 'text-[#191c1e]'}`}>
+                        {p.name}
+                      </span>
                       {pcsInPack > 1 && (
-                        <span className={`ml-2 text-[10px] font-semibold ${idx === selectedIndex ? 'text-white/90' : 'text-[#003c90]'} px-2 py-0.5 rounded ${idx === selectedIndex ? 'bg-white/20' : 'bg-blue-100'}`}>
+                        <span className={`text-[9.5px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${
+                          idx === selectedIndex ? 'bg-white/20 text-white' : 'bg-blue-100 text-[#003c90]'
+                        }`}>
                           {pcsInPack} pills/box
                         </span>
                       )}
-                    </p>
-                    {(p.current_purchase_price || p.trade_price) && (
-                      <p className={`text-[10px] mt-0.5 ${idx === selectedIndex ? 'text-white/70' : 'text-[#737784]'}`}>
-                        Purchase: PKR {fmt(p.current_purchase_price || p.trade_price)}/box
-                      </p>
-                    )}
-                    {p.current_expiry && (
-                      <p className={`text-[10px] mt-0.5 ${idx === selectedIndex ? 'text-white/70' : 'text-amber-600'}`}>
-                        Exp: {p.current_expiry}
-                      </p>
-                    )}
+                      {p.rack_location && (
+                        <span className={`text-[9.5px] font-medium shrink-0 ${
+                          idx === selectedIndex ? 'text-white/70' : 'text-[#737784]'
+                        }`}>
+                          Rack: {p.rack_location}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Line 2: Company name, Purchase Price / TP, Expiry */}
+                    <div className="flex items-center gap-2.5 text-[10.5px] mt-0.5">
+                      <span className={`truncate max-w-[200px] ${idx === selectedIndex ? 'text-white/80' : 'text-[#737784]'}`}>
+                        {p.company_name || 'N/A'}
+                      </span>
+                      {(p.current_purchase_price || p.trade_price) && (
+                        <span className={`shrink-0 ${idx === selectedIndex ? 'text-white/70' : 'text-[#737784]'}`}>
+                          TP: PKR {fmt(p.current_purchase_price || p.trade_price)}
+                        </span>
+                      )}
+                      {p.current_expiry && (
+                        <span className={`shrink-0 font-medium ${idx === selectedIndex ? 'text-amber-200' : 'text-amber-600'}`}>
+                          Exp: {p.current_expiry}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-right ml-4">
-                    <p className={`text-[13px] font-bold ${idx === selectedIndex ? 'text-white' : 'text-[#003c90]'}`}>
-                      PKR {fmt(p.current_sale_price || p.sale_price)}/box
-                    </p>
-                    {/* Total Stock (All Batches) - Highlighted */}
-                    <p className={`text-[11px] font-bold mt-1 ${
-                      idx === selectedIndex 
-                        ? 'text-white'
-                        : totalStock <= 0 ? 'text-red-600' : totalStock < 20 ? 'text-amber-600' : 'text-blue-600'
-                    }`}>
-                      Total: {totalStock} pills
-                    </p>
-                    {p.pcs_in_pack > 1 && totalBoxes >= 0 && (
-                      <p className={`text-[10px] font-semibold ${idx === selectedIndex ? 'text-white/80' : 'text-[#434653]'}`}>
-                        ({totalBoxes} box{totalBoxes !== 1 ? 'es' : ''} + {totalLoose})
-                      </p>
-                    )}
+
+                  {/* Right side: Sale Price & Total Stock */}
+                  <div className="text-right shrink-0">
+                    <div className={`text-[12.5px] font-bold ${idx === selectedIndex ? 'text-white' : 'text-[#003c90]'}`}>
+                      PKR {fmt(p.current_sale_price || p.sale_price)}<span className="text-[10px] font-normal opacity-80">/box</span>
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5 mt-0.5 text-[10.5px]">
+                      <span className={`font-bold ${
+                        idx === selectedIndex 
+                          ? 'text-white'
+                          : totalStock <= 0 ? 'text-red-600' : totalStock < 20 ? 'text-amber-600' : 'text-emerald-700'
+                      }`}>
+                        {totalStock} pills
+                      </span>
+                      {pcsInPack > 1 && totalBoxes >= 0 && (
+                        <span className={`text-[9.5px] ${idx === selectedIndex ? 'text-white/80' : 'text-[#737784]'}`}>
+                          ({totalBoxes} bxs{totalLoose > 0 ? ` + ${totalLoose}` : ''})
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </button>
               )}

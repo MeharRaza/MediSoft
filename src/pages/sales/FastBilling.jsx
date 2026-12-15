@@ -365,34 +365,31 @@ export default function FastBilling() {
         return
       }
       
-      // Delete Current Row: Ctrl+D
-      if (e.ctrlKey && e.key.toLowerCase() === 'd') {
-        e.preventDefault()
-        e.stopPropagation()
-        console.log('⌨️ Ctrl+D pressed - Deleting current row...')
-        
-        // Find which cart row is currently focused
+      // Delete Current Row: Ctrl+D, Ctrl+Delete, Shift+Delete (or Delete when on delete button)
+      const isRowDeleteShortcut =
+        ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'd' || e.key === 'Delete')) ||
+        (e.shiftKey && e.key === 'Delete') ||
+        (e.key === 'Delete' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA' && document.activeElement?.tagName !== 'SELECT')
+
+      if (isRowDeleteShortcut) {
         const focusedElement = document.activeElement
-        const currentRow = focusedElement.closest('tr')
-        
+        const currentRow = focusedElement?.closest('tr')
+
         if (currentRow && currentRow.closest('tbody')) {
-          // Get the row index
+          e.preventDefault()
+          e.stopPropagation()
+
           const tbody = currentRow.closest('tbody')
-          const rows = Array.from(tbody.querySelectorAll('tr'))
-          const rowIndex = rows.indexOf(currentRow)
-          
-          console.log('📌 Deleting cart row index:', rowIndex)
-          
-          if (rowIndex >= 0 && items.length > 1) {
-            // Delete the row
+          const rawIdx = currentRow.dataset.rowIndex
+          const rowIndex = rawIdx !== undefined ? parseInt(rawIdx, 10) : Array.from(tbody.querySelectorAll('tr')).indexOf(currentRow)
+
+          if (!Number.isNaN(rowIndex) && rowIndex >= 0 && items.length > 1) {
             const updatedItems = items.filter((_, idx) => idx !== rowIndex)
             setItems(updatedItems)
-            console.log('✅ Cart row deleted successfully')
-            
-            // Focus on the same row index or previous row
+
             setTimeout(() => {
-              const newRows = document.querySelectorAll('tbody tr')
-              const targetRow = newRows[Math.min(rowIndex, newRows.length - 1)]
+              const targetIdx = Math.min(rowIndex, updatedItems.length - 1)
+              const targetRow = tbody.querySelector(`tr[data-row-index="${targetIdx}"]`)
               if (targetRow) {
                 const firstInput = targetRow.querySelector('input')
                 if (firstInput) {
@@ -402,13 +399,9 @@ export default function FastBilling() {
               }
             }, 50)
           } else if (items.length <= 1) {
-            // If only one item, clear it instead of deleting
             setItems([])
             searchRef.current?.focus()
-            console.log('⚠️ Last item cleared, focus returned to search')
           }
-        } else {
-          console.error('❌ No cart row focused!')
         }
         return
       }
@@ -1631,7 +1624,7 @@ export default function FastBilling() {
                 
                 return (
                 <React.Fragment key={idx}>
-                  <tr className={`hover:bg-[#f7f9fb] group transition-colors border-b border-[#eceef0] ${isOutOfStock ? 'bg-red-50/40' : ''}`}>
+                  <tr data-row-index={idx} className={`hover:bg-[#f7f9fb] group transition-colors border-b border-[#eceef0] ${isOutOfStock ? 'bg-red-50/40' : ''}`}>
                     <td className="px-3 py-2 text-[11px] font-mono text-[#737784]">{idx + 1}</td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1.5 flex-wrap">

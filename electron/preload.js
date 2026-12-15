@@ -68,6 +68,10 @@ contextBridge.exposeInMainWorld('api', {
     deleteSupplier:  (id) => ipcRenderer.invoke('purchase:deleteSupplier', id),
     createPO:        (data) => ipcRenderer.invoke('purchase:createPO', data),
     getPOs:          () => ipcRenderer.invoke('purchase:getPOs'),
+    getPOById:       (id) => ipcRenderer.invoke('purchase:getPOById', id),
+    deletePO:        (id) => ipcRenderer.invoke('purchase:deletePO', id),
+    getAllCompanies:  () => ipcRenderer.invoke('purchase:getAllCompanies'),
+    getProjectionItems: (params) => ipcRenderer.invoke('purchase:getProjectionItems', params),
   },
   // Inventory
   inventory: {
@@ -98,6 +102,8 @@ contextBridge.exposeInMainWorld('api', {
     createAccount:   (data) => ipcRenderer.invoke('accounts:createAccount', data),
     getRecoveries:   () => ipcRenderer.invoke('accounts:getRecoveries'),
     createRecovery:  (data) => ipcRenderer.invoke('accounts:createRecovery', data),
+    addCustomerLoan: (data) => ipcRenderer.invoke('accounts:addCustomerLoan', data),
+    getCustomerLedger:(id) => ipcRenderer.invoke('accounts:getCustomerLedger', id),
     getDashboard:    () => ipcRenderer.invoke('accounts:getDashboard'),
   },
   // HRM

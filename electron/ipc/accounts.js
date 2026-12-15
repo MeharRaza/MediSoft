@@ -64,7 +64,7 @@ module.exports = (ipcMain) => {
 
   ipcMain.handle('accounts:getRecoveries', () =>
     db.prepare(`SELECT r.*, c.name as customer_name FROM recoveries r
-      LEFT JOIN customers c ON c.id=r.customer_id ORDER BY r.id DESC`).all()
+      LEFT JOIN customers c ON c.id=r.customer_id WHERE r.amount > 0 ORDER BY r.id DESC`).all()
   )
 
   ipcMain.handle('accounts:createRecovery', (_, data) => {
@@ -76,6 +76,104 @@ module.exports = (ipcMain) => {
       return { id: r.lastInsertRowid }
     })
     return rec()
+  })
+
+  ipcMain.handle('accounts:addCustomerLoan', (_, data) => {
+    if (!data.customer_id) throw new Error('Valid customer is required.')
+    const items = Array.isArray(data.items) && data.items.length > 0
+      ? data.items
+          .map(it => ({ item: (it.item || '').trim(), amount: Math.abs(parseFloat(it.amount) || 0) }))
+          .filter(it => it.amount > 0)
+      : [{ item: (data.notes || 'Manual loan / udhar added').trim(), amount: Math.abs(parseFloat(data.amount) || 0) }].filter(it => it.amount > 0)
+
+    if (items.length === 0) throw new Error('Please enter at least one item with a valid amount.')
+
+    const totalAdded = items.reduce((sum, it) => sum + it.amount, 0)
+    const tx = db.transaction(() => {
+      const insertStmt = db.prepare(`INSERT INTO recoveries (customer_id,amount,payment_method,notes) VALUES (?,?,?,?)`)
+      for (const it of items) {
+        insertStmt.run(data.customer_id, -it.amount, 'loan', it.item || 'Manual loan / udhar')
+      }
+      db.prepare('UPDATE customers SET balance=balance+? WHERE id=?').run(totalAdded, data.customer_id)
+      return { success: true, totalAdded, count: items.length }
+    })
+    return tx()
+  })
+
+  ipcMain.handle('accounts:getCustomerLedger', (_, customerId) => {
+    const customer = db.prepare('SELECT * FROM customers WHERE id=?').get(customerId)
+    if (!customer) return null
+
+    const sales = db.prepare(`
+      SELECT id, invoice_no as ref, payment_method, grand_total, paid_amount, notes, created_at
+      FROM sales
+      WHERE customer_id = ? AND status != 'voided'
+        AND (payment_method = 'credit' OR paid_amount < grand_total)
+    `).all(customerId).map(s => {
+      const due = s.payment_method === 'credit'
+        ? Number(s.grand_total || 0)
+        : Math.max(0, Number(s.grand_total || 0) - Number(s.paid_amount || 0))
+      return {
+        id: `sale-${s.id}`,
+        date: s.created_at,
+        type: 'Credit Sale',
+        ref: s.ref,
+        notes: s.notes || (s.payment_method === 'credit' ? 'Credit invoice' : `Partial paid (${s.paid_amount})`),
+        debit: due,
+        credit: 0
+      }
+    }).filter(x => x.debit > 0)
+
+    const recs = db.prepare(`
+      SELECT id, amount, payment_method, notes, created_at
+      FROM recoveries
+      WHERE customer_id = ?
+    `).all(customerId).map(r => {
+      const amt = Number(r.amount || 0)
+      if (amt < 0) {
+        return {
+          id: `rec-${r.id}`,
+          date: r.created_at,
+          type: 'Loan Added',
+          ref: 'UDHAR',
+          notes: r.notes || 'Manual loan added',
+          debit: Math.abs(amt),
+          credit: 0
+        }
+      }
+      return {
+        id: `rec-${r.id}`,
+        date: r.created_at,
+        type: 'Payment Received',
+        ref: (r.payment_method || 'cash').toUpperCase(),
+        notes: r.notes || 'Recovery payment',
+        debit: 0,
+        credit: amt
+      }
+    })
+
+    const returns = db.prepare(`
+      SELECT id, total, notes, created_at
+      FROM sale_returns
+      WHERE customer_id = ?
+    `).all(customerId).map(rt => ({
+      id: `ret-${rt.id}`,
+      date: rt.created_at,
+      type: 'Sale Return',
+      ref: `RET-${rt.id}`,
+      notes: rt.notes || 'Medicine returned',
+      debit: 0,
+      credit: Number(rt.total || 0)
+    }))
+
+    const entries = [...sales, ...recs, ...returns].sort((a, b) => new Date(a.date) - new Date(b.date))
+    let running = Number(customer.opening_balance || 0)
+    const timeline = entries.map(e => {
+      running = running + e.debit - e.credit
+      return { ...e, balance: running }
+    })
+
+    return { customer, opening_balance: Number(customer.opening_balance || 0), entries: timeline.reverse() }
   })
 
   ipcMain.handle('accounts:getDashboard', () => {

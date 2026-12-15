@@ -79,6 +79,10 @@ export const api = {
     deleteSupplier:  (id) => call('purchase:deleteSupplier', () => Promise.resolve({ success: true }), id),
     createPO:        (data) => call('purchase:createPO', () => Promise.resolve({ success: true }), data),
     getPOs:          () => call('purchase:getPOs', () => Promise.resolve([])),
+    getPOById:       (id) => call('purchase:getPOById', () => Promise.resolve(null), id),
+    deletePO:        (id) => call('purchase:deletePO', () => Promise.resolve({ success: true }), id),
+    getAllCompanies:  () => call('purchase:getAllCompanies', () => Promise.resolve([])),
+    getProjectionItems: (params) => call('purchase:getProjectionItems', () => Promise.resolve([]), params),
   },
   inventory: {
     getProducts:     (f) => call('inventory:getProducts', () => Promise.resolve(mockData.products), f),
@@ -105,6 +109,8 @@ export const api = {
     createAccount:   (data) => call('accounts:createAccount', () => Promise.resolve({ success: true }), data),
     getRecoveries:   () => call('accounts:getRecoveries', () => Promise.resolve([])),
     createRecovery:  (data) => call('accounts:createRecovery', () => Promise.resolve({ success: true }), data),
+    addCustomerLoan: (data) => call('accounts:addCustomerLoan', () => Promise.resolve({ success: true }), data),
+    getCustomerLedger:(id) => call('accounts:getCustomerLedger', () => Promise.resolve(null), id),
     getDashboard:    () => call('accounts:getDashboard', () => Promise.resolve({ totalAssets: 0, totalLiabilities: 0, totalIncome: 0, totalExpense: 0, pendingReceivable: 4920, pendingPayable: 40000, recentVouchers: [] })),
   },
   hrm: {

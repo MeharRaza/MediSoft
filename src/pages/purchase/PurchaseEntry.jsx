@@ -304,34 +304,31 @@ export default function PurchaseEntry() {
         return
       }
       
-      // Ctrl+D → Delete current row
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
-        e.preventDefault()
-        e.stopPropagation()
-        console.log('⌨️ Ctrl+D pressed - Deleting current row...')
-        
-        // Find which row is currently focused
+      // Delete current row: Ctrl+D, Ctrl+Delete, Shift+Delete (or Delete when not inside text/number input)
+      const isRowDeleteShortcut =
+        ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'd' || e.key === 'Delete')) ||
+        (e.shiftKey && e.key === 'Delete') ||
+        (e.key === 'Delete' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA' && document.activeElement?.tagName !== 'SELECT')
+
+      if (isRowDeleteShortcut) {
         const focusedElement = document.activeElement
-        const currentRow = focusedElement.closest('tr')
-        
+        const currentRow = focusedElement?.closest('tr')
+
         if (currentRow && currentRow.closest('tbody')) {
-          // Get the row index
+          e.preventDefault()
+          e.stopPropagation()
+
           const tbody = currentRow.closest('tbody')
-          const rows = Array.from(tbody.querySelectorAll('tr'))
-          const rowIndex = rows.indexOf(currentRow)
-          
-          console.log('📌 Deleting row index:', rowIndex)
-          
-          if (rowIndex >= 0 && items.length > 1) {
-            // Delete the row
+          const rawIdx = currentRow.dataset.rowIndex
+          const rowIndex = rawIdx !== undefined ? parseInt(rawIdx, 10) : Array.from(tbody.querySelectorAll('tr')).indexOf(currentRow)
+
+          if (!Number.isNaN(rowIndex) && rowIndex >= 0 && items.length > 1) {
             const updatedItems = items.filter((_, idx) => idx !== rowIndex)
             setItems(updatedItems)
-            console.log('✅ Row deleted successfully')
-            
-            // Focus on the same row index or previous row
+
             setTimeout(() => {
-              const newRows = document.querySelectorAll('tbody tr')
-              const targetRow = newRows[Math.min(rowIndex, newRows.length - 1)]
+              const targetIdx = Math.min(rowIndex, updatedItems.length - 1)
+              const targetRow = tbody.querySelector(`tr[data-row-index="${targetIdx}"]`)
               if (targetRow) {
                 const firstInput = targetRow.querySelector('input')
                 if (firstInput) {
@@ -341,10 +338,12 @@ export default function PurchaseEntry() {
               }
             }, 50)
           } else if (items.length <= 1) {
-            console.log('⚠️ Cannot delete the last row')
+            setItems([emptyItem()])
+            setTimeout(() => {
+              const firstInput = tbody.querySelector('tr[data-row-index="0"] input')
+              if (firstInput) firstInput.focus()
+            }, 50)
           }
-        } else {
-          console.error('❌ No row focused!')
         }
         return
       }
@@ -1263,7 +1262,7 @@ export default function PurchaseEntry() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eceef0]">
-                {items.map((item, idx) => <tr key={idx} className="hover:bg-[#f7f9fb] group">
+                {items.map((item, idx) => <tr key={idx} data-row-index={idx} className="hover:bg-[#f7f9fb] group">
                   {/* Product Name */}
                   <td className="px-3 py-2" style={{ minWidth: '350px', maxWidth: '350px' }}>
                     <div className="relative">

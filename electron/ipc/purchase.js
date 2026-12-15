@@ -276,7 +276,112 @@ module.exports = (ipcMain) => {
   })
 
   ipcMain.handle('purchase:getPOs', () => {
-    return db.prepare(`SELECT po.*, s.name as supplier_name FROM purchase_orders po
-      LEFT JOIN suppliers s ON s.id=po.supplier_id ORDER BY po.id DESC`).all()
+    return db.prepare(`
+      SELECT po.*, s.name as supplier_name,
+        COUNT(poi.id) as item_count,
+        COALESCE(SUM(poi.qty), 0) as total_packs,
+        COALESCE(SUM(poi.qty * poi.purchase_price), 0) as total_amount
+      FROM purchase_orders po
+      LEFT JOIN suppliers s ON s.id = po.supplier_id
+      LEFT JOIN purchase_order_items poi ON poi.po_id = po.id
+      GROUP BY po.id
+      ORDER BY po.id DESC
+    `).all()
+  })
+
+  ipcMain.handle('purchase:getPOById', (_, id) => {
+    const po = db.prepare(`
+      SELECT po.*, s.name as supplier_name, s.phone as supplier_phone
+      FROM purchase_orders po
+      LEFT JOIN suppliers s ON s.id = po.supplier_id
+      WHERE po.id = ?
+    `).get(id)
+    if (!po) return null
+    const items = db.prepare(`
+      SELECT poi.*, p.name as product_name, p.pcs_in_pack,
+        COALESCE(NULLIF(TRIM(p.generic_name), ''), m.name, '') as company_name
+      FROM purchase_order_items poi
+      JOIN products p ON p.id = poi.product_id
+      LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+      WHERE poi.po_id = ?
+      ORDER BY poi.id ASC
+    `).all(id)
+    return { ...po, items }
+  })
+
+  ipcMain.handle('purchase:deletePO', (_, id) => {
+    const del = db.transaction(() => {
+      db.prepare('DELETE FROM purchase_order_items WHERE po_id = ?').run(id)
+      db.prepare('DELETE FROM purchase_orders WHERE id = ?').run(id)
+    })
+    del()
+    return { success: true }
+  })
+
+  ipcMain.handle('purchase:getAllCompanies', () => {
+    return db.prepare(`
+      SELECT
+        COALESCE(NULLIF(TRIM(p.generic_name), ''), m.name, 'General') as name,
+        COUNT(p.id) as product_count
+      FROM products p
+      LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+      WHERE p.is_active = 1
+      GROUP BY COALESCE(NULLIF(TRIM(p.generic_name), ''), m.name, 'General')
+      ORDER BY name ASC
+    `).all()
+  })
+
+  ipcMain.handle('purchase:getProjectionItems', (_, { companies = [], startDate, endDate }) => {
+    if (!Array.isArray(companies) || companies.length === 0) return []
+    const placeholders = companies.map(() => '?').join(',')
+
+    const sql = `
+      WITH stock_agg AS (
+        SELECT
+          product_id,
+          COALESCE(SUM(qty - qty_sold), 0) as stock_pcs
+        FROM purchase_items
+        GROUP BY product_id
+      ),
+      latest_price AS (
+        SELECT pi.product_id, pi.purchase_price
+        FROM purchase_items pi
+        INNER JOIN (
+          SELECT product_id, MAX(id) as max_id
+          FROM purchase_items
+          GROUP BY product_id
+        ) lm ON lm.product_id = pi.product_id AND lm.max_id = pi.id
+      ),
+      sales_agg AS (
+        SELECT
+          si.product_id,
+          COALESCE(SUM(si.qty), 0) as sold_pcs
+        FROM sale_items si
+        JOIN sales s ON s.id = si.sale_id
+        WHERE s.status != 'voided'
+          AND DATE(s.created_at) >= DATE(?)
+          AND DATE(s.created_at) <= DATE(?)
+        GROUP BY si.product_id
+      )
+      SELECT
+        p.id,
+        p.name,
+        COALESCE(NULLIF(TRIM(p.generic_name), ''), m.name, 'General') as company_name,
+        COALESCE(NULLIF(p.pcs_in_pack, 0), 1) as pcs_in_pack,
+        p.rack_location,
+        COALESCE(st.stock_pcs, 0) as stock_pcs,
+        COALESCE(sa.sold_pcs, 0) as sold_pcs,
+        COALESCE(lp.purchase_price, p.trade_price, 0) as last_purchase_price,
+        p.sale_price
+      FROM products p
+      LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+      LEFT JOIN stock_agg st ON st.product_id = p.id
+      LEFT JOIN latest_price lp ON lp.product_id = p.id
+      LEFT JOIN sales_agg sa ON sa.product_id = p.id
+      WHERE p.is_active = 1
+        AND COALESCE(NULLIF(TRIM(p.generic_name), ''), m.name, 'General') IN (${placeholders})
+      ORDER BY sold_pcs DESC, p.name ASC
+    `
+    return db.prepare(sql).all(startDate, endDate, ...companies)
   })
 }

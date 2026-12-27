@@ -4,6 +4,43 @@ import { PageHeader, Card, Btn, Input, Select, Table, Modal, SearchInput, fmt } 
 
 const emptyForm = () => ({ name: '', phone: '', address: '', opening_balance: '', discount_percent: '' })
 
+// Smooth Enter/Tab keyboard navigation inside modal forms with required-field check before advancing/submitting
+function handleFormEnterNavigation(e) {
+  if (e.key !== 'Enter') return
+  const el = e.target
+  if (!el || !['INPUT', 'SELECT'].includes(el.tagName)) return
+
+  e.preventDefault()
+  const form = e.currentTarget
+
+  // Validate current field if required before moving forward
+  const val = (el.value || '').trim()
+  const isInvalidNumber = el.type === 'number' && el.required && !(parseFloat(val) > 0)
+  if ((el.required && !val) || isInvalidNumber) {
+    el.reportValidity()
+    el.focus()
+    return
+  }
+
+  const fields = Array.from(form.querySelectorAll('input:not([disabled]), select:not([disabled])'))
+  const idx = fields.indexOf(el)
+  if (idx >= 0 && idx < fields.length - 1) {
+    const next = fields[idx + 1]
+    next.focus()
+    if (typeof next.select === 'function') next.select()
+    return
+  }
+
+  // On last field: validate all required fields in the form before submitting
+  if (!form.checkValidity()) {
+    form.reportValidity()
+    const firstInvalid = fields.find(f => !f.checkValidity())
+    if (firstInvalid) firstInvalid.focus()
+    return
+  }
+  form.requestSubmit()
+}
+
 export default function Customers() {
   const [customers, setCustomers] = useState([])
   const [loading, setLoading]     = useState(true)
@@ -465,7 +502,7 @@ export default function Customers() {
 
       {/* Add / Edit Customer Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Customer' : 'Add Customer'}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="space-y-4">
           <Input label="Full Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required autoFocus />
           <Input label="Phone" type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="0300-1234567" />
           <Input label="Address" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
@@ -485,9 +522,9 @@ export default function Customers() {
       </Modal>
 
       {/* Receive Payment Modal */}
-      <Modal open={!!payModal} onClose={() => setPayModal(null)} title={`Receive Payment — ${payModal?.name || ''}`}>
+      <Modal open={!!payModal} onClose={() => setPayModal(null)} title={`Receive Payment — ${payModal?.name || ''}`} zIndex="z-[60]">
         {payModal && (
-          <form onSubmit={handleReceivePayment} className="space-y-4">
+          <form onSubmit={handleReceivePayment} onKeyDown={handleFormEnterNavigation} className="space-y-4">
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-semibold text-slate-600 uppercase">Current Loan Due</p>
@@ -548,9 +585,9 @@ export default function Customers() {
       </Modal>
 
       {/* Add Manual Loan / Khata Items Modal */}
-      <Modal open={!!loanModal} onClose={() => setLoanModal(null)} title={`Add Khata Item (Udhar) — ${loanModal?.name || ''}`}>
+      <Modal open={!!loanModal} onClose={() => setLoanModal(null)} title={`Add Khata Item (Udhar) — ${loanModal?.name || ''}`} zIndex="z-[60]">
         {loanModal && (
-          <form onSubmit={handleAddLoan} className="space-y-4">
+          <form onSubmit={handleAddLoan} onKeyDown={handleFormEnterNavigation} className="space-y-4">
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-semibold text-slate-600 uppercase">Previous Balance</p>

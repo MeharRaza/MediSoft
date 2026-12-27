@@ -116,71 +116,43 @@ module.exports = (ipcMain) => {
            ORDER BY pu.created_at DESC LIMIT 1)
         ) as current_expiry,
         
-        -- FIFO Batch Sale Price (oldest expiring batch with available stock; fallback to latest purchase, then product table)
+        -- Latest Sale Price (always from product/latest purchase so Fast Billing & search show latest price)
         COALESCE(
-          (SELECT pi.sale_price FROM purchase_items pi 
-           JOIN purchases pu ON pu.id = pi.purchase_id
-           WHERE pi.product_id = p.id 
-           AND pi.qty > pi.qty_sold
-           AND (pi.expiry_date IS NULL OR pi.expiry_date >= date('now'))
-           ORDER BY pi.expiry_date ASC NULLS LAST, pu.created_at ASC LIMIT 1),
+          NULLIF(p.sale_price, 0),
           (SELECT pi.sale_price FROM purchase_items pi 
            JOIN purchases pu ON pu.id = pi.purchase_id
            WHERE pi.product_id = p.id
-           ORDER BY pu.created_at DESC LIMIT 1),
-          p.sale_price
+           ORDER BY pu.created_at DESC, pi.id DESC LIMIT 1),
+          0
         ) as current_sale_price,
         
-        -- FIFO Batch Effective Purchase Price (accounting for profit_percent, bonus boxes, and discounts)
+        -- Latest Effective Purchase Price (use actual purchase_price so GST doesn't inflate displayed TP)
         COALESCE(
           (SELECT 
             CASE 
-              WHEN pi.profit_percent IS NOT NULL AND pi.profit_percent != 0
-                THEN (pi.sale_price * (1 - pi.profit_percent / 100.0))
+              WHEN pi.purchase_price IS NOT NULL AND pi.purchase_price > 0
+                THEN pi.purchase_price
               WHEN (pi.qty_in_boxes + COALESCE(pi.bonus, 0)) > 0 AND pi.bonus > 0
                 THEN (pi.purchase_price * pi.qty_in_boxes) / (pi.qty_in_boxes + pi.bonus)
               WHEN pi.total > 0 AND pi.qty > 0 AND COALESCE(pi.pcs_in_pack, p.pcs_in_pack, 1) > 0
                 THEN (pi.total / pi.qty) * COALESCE(pi.pcs_in_pack, p.pcs_in_pack, 1)
-              ELSE pi.purchase_price
-            END
-           FROM purchase_items pi 
-           JOIN purchases pu ON pu.id = pi.purchase_id
-           WHERE pi.product_id = p.id 
-           AND pi.qty > pi.qty_sold
-           AND (pi.expiry_date IS NULL OR pi.expiry_date >= date('now'))
-           ORDER BY pi.expiry_date ASC NULLS LAST, pu.created_at ASC LIMIT 1),
-          (SELECT 
-            CASE 
               WHEN pi.profit_percent IS NOT NULL AND pi.profit_percent != 0
                 THEN (pi.sale_price * (1 - pi.profit_percent / 100.0))
-              WHEN (pi.qty_in_boxes + COALESCE(pi.bonus, 0)) > 0 AND pi.bonus > 0
-                THEN (pi.purchase_price * pi.qty_in_boxes) / (pi.qty_in_boxes + pi.bonus)
-              WHEN pi.total > 0 AND pi.qty > 0 AND COALESCE(pi.pcs_in_pack, p.pcs_in_pack, 1) > 0
-                THEN (pi.total / pi.qty) * COALESCE(pi.pcs_in_pack, p.pcs_in_pack, 1)
               ELSE pi.purchase_price
             END
            FROM purchase_items pi 
            JOIN purchases pu ON pu.id = pi.purchase_id
            WHERE pi.product_id = p.id
-           ORDER BY pu.created_at DESC LIMIT 1),
+           ORDER BY pu.created_at DESC, pi.id DESC LIMIT 1),
           p.trade_price
         ) as current_purchase_price,
         
-        -- FIFO Batch Profit % (oldest expiring batch with available stock; fallback to latest purchase)
-        COALESCE(
-          (SELECT pi.profit_percent
-           FROM purchase_items pi 
-           JOIN purchases pu ON pu.id = pi.purchase_id
-           WHERE pi.product_id = p.id 
-           AND pi.qty > pi.qty_sold
-           AND (pi.expiry_date IS NULL OR pi.expiry_date >= date('now'))
-           ORDER BY pi.expiry_date ASC NULLS LAST, pu.created_at ASC LIMIT 1),
-          (SELECT pi.profit_percent
-           FROM purchase_items pi 
-           JOIN purchases pu ON pu.id = pi.purchase_id
-           WHERE pi.product_id = p.id
-           ORDER BY pu.created_at DESC LIMIT 1)
-        ) as profit_percent,
+        -- Latest Profit % (from latest purchase)
+        (SELECT pi.profit_percent
+         FROM purchase_items pi 
+         JOIN purchases pu ON pu.id = pi.purchase_id
+         WHERE pi.product_id = p.id
+         ORDER BY pu.created_at DESC, pi.id DESC LIMIT 1) as profit_percent,
         
         -- Current active purchase entry stock (FIFO by EXPIRY DATE)
         (SELECT (pi.qty - pi.qty_sold) FROM purchase_items pi 
@@ -287,7 +259,7 @@ module.exports = (ipcMain) => {
           profitPercent = ((salePrice - purchasePrice) / salePrice) * 100 - gstTax
         }
         
-        // Update both prices and profit percentage
+        // Update both prices and profit percentage on latest purchase_items
         db.prepare(`
           UPDATE purchase_items 
           SET sale_price = ?, 
@@ -295,6 +267,17 @@ module.exports = (ipcMain) => {
               profit_percent = ?
           WHERE id = ?
         `).run(salePrice, purchasePrice, profitPercent, latestPurchaseItem.id)
+
+        // Sync updated sale_price to all remaining active batches and preserve each batch's exact cost via updated profit_percent
+        db.prepare(`
+          UPDATE purchase_items
+          SET sale_price = ?,
+              profit_percent = CASE
+                WHEN ? > 0 THEN ((? - purchase_price) / ?) * 100 - COALESCE((SELECT gst_tax_percent FROM purchases WHERE id = purchase_items.purchase_id), 0)
+                ELSE profit_percent
+              END
+          WHERE product_id = ? AND qty > qty_sold
+        `).run(salePrice, salePrice, salePrice, salePrice, data.id)
         
         console.log(`✅ Updated latest purchase_items (ID: ${latestPurchaseItem.id})`)
         console.log(`   Sale: ${salePrice}, Purchase: ${purchasePrice}`)
@@ -347,6 +330,21 @@ module.exports = (ipcMain) => {
                pi.expiry_date ASC NULLS LAST, pu.created_at ASC
     `).all(pId)
 
+    // Latest sale price (always use the newest price across all batches so cart & bill print stay a single row)
+    const latestPI = db.prepare(`
+      SELECT pi.id, pi.expiry_date, pi.sale_price, pi.purchase_price, pi.pcs_in_pack, pi.profit_percent
+      FROM purchase_items pi
+      JOIN purchases pu ON pu.id = pi.purchase_id
+      WHERE pi.product_id = ?
+      ORDER BY pu.created_at DESC, pi.id DESC LIMIT 1
+    `).get(pId)
+
+    const latestPackSize = product.pcs_in_pack || latestPI?.pcs_in_pack || 1
+    const latestPackSalePrice = (product.sale_price && product.sale_price > 0)
+      ? product.sale_price
+      : (latestPI?.sale_price || 0)
+    const latestUnitSalePrice = Math.round((latestPackSalePrice / latestPackSize) * 100) / 100
+
     const totalStock = batches.reduce((s, b) => s + b.remaining, 0)
     let qtyNeeded = requestedQty
     const rawAllocations = []
@@ -357,15 +355,13 @@ module.exports = (ipcMain) => {
       if (take <= 0) continue
 
       const pcsInPack = batch.pcs_in_pack || product.pcs_in_pack || 1
-      const unitSalePrice = Math.round((batch.sale_price / pcsInPack) * 100) / 100
+      const unitSalePrice = latestUnitSalePrice
 
       let unitPurchasePrice = 0
-      if (batch.profit_percent !== null && batch.profit_percent !== undefined && batch.profit_percent !== 0) {
-        unitPurchasePrice = unitSalePrice * (1 - batch.profit_percent / 100)
-      } else if (batch.total > 0 && batch.qty > 0) {
-        unitPurchasePrice = (batch.total / batch.qty)
-      } else {
+      if (batch.purchase_price > 0) {
         unitPurchasePrice = batch.purchase_price / pcsInPack
+      } else if (batch.profit_percent !== null && batch.profit_percent !== undefined && batch.profit_percent !== 0) {
+        unitPurchasePrice = (batch.sale_price / pcsInPack) * (1 - batch.profit_percent / 100)
       }
 
       rawAllocations.push({
@@ -373,7 +369,7 @@ module.exports = (ipcMain) => {
         qty: take,
         unit_sale_price: unitSalePrice,
         unit_purchase_price: unitPurchasePrice,
-        profit_percent: batch.profit_percent,
+        profit_percent: latestPI?.profit_percent ?? batch.profit_percent,
         expiry_date: batch.expiry_date || '',
         remaining: batch.remaining,
         pcs_in_pack: pcsInPack
@@ -387,20 +383,11 @@ module.exports = (ipcMain) => {
         const lastAlloc = rawAllocations[rawAllocations.length - 1]
         lastAlloc.qty += qtyNeeded
       } else {
-        const latestPI = db.prepare(`
-          SELECT pi.id, pi.expiry_date, pi.sale_price, pi.purchase_price, pi.pcs_in_pack, pi.profit_percent, pi.batch_no
-          FROM purchase_items pi
-          JOIN purchases pu ON pu.id = pi.purchase_id
-          WHERE pi.product_id = ?
-          ORDER BY pu.created_at DESC LIMIT 1
-        `).get(pId)
-
-        const pcsInPack = latestPI?.pcs_in_pack || product.pcs_in_pack || 1
-        const salePrice = latestPI?.sale_price || product.sale_price || 0
+        const pcsInPack = latestPackSize
         const tradePrice = latestPI?.purchase_price || product.trade_price || 0
         const profitPct = latestPI?.profit_percent || 0
 
-        const unitSalePrice = Math.round((salePrice / pcsInPack) * 100) / 100
+        const unitSalePrice = latestUnitSalePrice
         const unitPurchasePrice = profitPct ? unitSalePrice * (1 - profitPct / 100) : tradePrice / pcsInPack
 
         rawAllocations.push({

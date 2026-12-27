@@ -72,10 +72,182 @@ body {
 .badge-info    { background: #dbeafe; color: #1e40af; border-radius: 9999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
 .badge-neutral { background: #f1f5f9; color: #475569; border-radius: 9999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
 
+/* Dynamic Theme Color Override */
+:root {
+  --theme-primary: #003c90;
+}
+
+.bg-\[\#003c90\] { background-color: var(--theme-primary) !important; }
+.text-\[\#003c90\] { color: var(--theme-primary) !important; }
+.border-\[\#003c90\] { border-color: var(--theme-primary) !important; }
+.hover\:bg-\[\#003c90\]:hover { background-color: var(--theme-primary) !important; }
+.hover\:border-\[\#003c90\]:hover { border-color: var(--theme-primary) !important; }
+.focus\:border-\[\#003c90\]:focus { border-color: var(--theme-primary) !important; }
+.bg-\[\#003c90\]\/5 { background-color: color-mix(in srgb, var(--theme-primary) 6%, transparent) !important; }
+.bg-\[\#003c90\]\/10 { background-color: color-mix(in srgb, var(--theme-primary) 12%, transparent) !important; }
+.border-\[\#003c90\]\/20 { border-color: color-mix(in srgb, var(--theme-primary) 22%, transparent) !important; }
+.border-\[\#003c90\]\/30 { border-color: color-mix(in srgb, var(--theme-primary) 32%, transparent) !important; }
+
 /* Input focus */
 input:focus, select:focus, textarea:focus {
-  outline: 2px solid #003c90;
+  outline: 2px solid var(--theme-primary);
   outline-offset: 1px;
+}
+
+/* Themed Sidebar Mode */
+[data-sidebar="themed"] aside.medisoft-sidebar {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-primary) 92%, #0b1120) 0%,
+    color-mix(in srgb, var(--theme-primary) 72%, #0b1120) 100%
+  ) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-brand-title {
+  color: #ffffff !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-brand-sub {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-divider {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-quick-btn {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  backdrop-filter: blur(4px);
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-quick-btn:hover {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-nav-item {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-nav-active {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  border-right: 3px solid #ffffff !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-submenu {
+  background-color: rgba(0, 0, 0, 0.16) !important;
+  border-left-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-user-name {
+  color: #ffffff !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-user-meta {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-icon-btn {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+[data-sidebar="themed"] aside.medisoft-sidebar .sidebar-icon-btn:hover {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Soft Tinted Screen Mode */
+[data-surface="tinted"] main,
+[data-surface="tinted"] .bg-\[\#f7f9fb\] {
+  background-color: color-mix(in srgb, var(--theme-primary) 8%, #f4f6f9) !important;
+}
+
+[data-surface="tinted"] header,
+[data-surface="tinted"] .bg-\[\#f2f4f6\] {
+  background-color: color-mix(in srgb, var(--theme-primary) 12%, #ffffff) !important;
+}
+
+/* Full Dark Themed Screen Mode (matches Sidebar) */
+[data-surface="dark"] body,
+[data-surface="dark"] main,
+[data-surface="dark"] .bg-\[\#f7f9fb\] {
+  background-color: color-mix(in srgb, var(--theme-primary) 42%, #0b1120) !important;
+  color: #f1f5f9 !important;
+}
+
+[data-surface="dark"] header,
+[data-surface="dark"] .bg-white {
+  background-color: color-mix(in srgb, var(--theme-primary) 58%, #111827) !important;
+  color: #f8fafc !important;
+}
+
+[data-surface="dark"] .bg-\[\#f2f4f6\],
+[data-surface="dark"] .bg-slate-50,
+[data-surface="dark"] .bg-slate-100 {
+  background-color: color-mix(in srgb, var(--theme-primary) 48%, #0f172a) !important;
+  color: #e2e8f0 !important;
+}
+
+[data-surface="dark"] .hover\:bg-\[\#f7f9fb\]:hover,
+[data-surface="dark"] .hover\:bg-\[\#f2f4f6\]:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-surface="dark"] .border-\[\#c3c6d5\],
+[data-surface="dark"] .border-\[\#eceef0\],
+[data-surface="dark"] .border-slate-200,
+[data-surface="dark"] .border-slate-300,
+[data-surface="dark"] .divide-\[\#eceef0\] > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-surface="dark"] .text-\[\#191c1e\],
+[data-surface="dark"] .text-slate-900,
+[data-surface="dark"] .text-slate-800,
+[data-surface="dark"] .text-slate-700 {
+  color: #f8fafc !important;
+}
+
+[data-surface="dark"] .text-\[\#434653\],
+[data-surface="dark"] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+[data-surface="dark"] .text-\[\#737784\],
+[data-surface="dark"] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+[data-surface="dark"] .text-\[\#003c90\] {
+  color: color-mix(in srgb, var(--theme-primary) 28%, #ffffff) !important;
+}
+
+[data-surface="dark"] input,
+[data-surface="dark"] select,
+[data-surface="dark"] textarea {
+  background-color: rgba(0, 0, 0, 0.28) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+[data-surface="dark"] input::placeholder,
+[data-surface="dark"] textarea::placeholder {
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Keep printable invoices crisp black-on-white */
+[data-surface="dark"] .invoice-modal-container,
+[data-surface="dark"] .invoice-modal-container * {
+  background-color: #ffffff !important;
+  color: #000000 !important;
 }
 
 /* Print styles */

@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore'
 import { api } from '../lib/api'
 import { Modal, Btn, Input } from './ui'
 import KeyboardShortcutsHelp from './KeyboardShortcutsHelp'
+import { THEME_PRESETS, getSavedThemeColor, applyThemeColor, getSavedSidebarStyle, applySidebarStyle, getSavedSurfaceStyle, applySurfaceStyle } from '../lib/theme'
 
 const navItems = [
   {
@@ -449,7 +450,7 @@ export default function Layout() {
       <KeyboardShortcutsHelp />
       
       {/* Sidebar */}
-      <aside className={`w-60 flex flex-col h-screen bg-white border-r shrink-0 z-40 transition-all ${
+      <aside className={`medisoft-sidebar w-60 flex flex-col h-screen bg-white border-r shrink-0 z-40 transition-all ${
         sidebarFocused ? 'border-yellow-400 border-r-4 shadow-lg' : 'border-[#c3c6d5]'
       }`}>
         {/* Sidebar Navigation Indicator */}
@@ -464,11 +465,11 @@ export default function Layout() {
         )}
         
         {/* Logo */}
-        <div className="px-5 py-4 border-b border-[#c3c6d5]">
-          <h1 className="text-[18px] font-bold text-[#003c90] truncate" title={storeName} style={{ fontFamily: 'Hanken Grotesk' }}>
+        <div className="px-5 py-4 border-b border-[#c3c6d5] sidebar-divider">
+          <h1 className="sidebar-brand-title text-[18px] font-bold text-[#003c90] truncate" title={storeName} style={{ fontFamily: 'Hanken Grotesk' }}>
             {storeName}
           </h1>
-          <p className="text-[10px] text-[#737784] tracking-widest font-semibold">PHARMACY MANAGEMENT</p>
+          <p className="sidebar-brand-sub text-[10px] text-[#737784] tracking-widest font-semibold">PHARMACY MANAGEMENT</p>
 
           {/* Upgrade pill if on Basic / Starter Plan */}
           {licensePlan && (licensePlan.toLowerCase().includes('starter') || licensePlan.toLowerCase().includes('basic')) && (
@@ -489,10 +490,10 @@ export default function Layout() {
         </div>
 
         {/* Quick Billing */}
-        <div className="px-3 py-3 border-b border-[#c3c6d5]">
+        <div className="px-3 py-3 border-b border-[#c3c6d5] sidebar-divider">
           <button
             onClick={() => navigate('/sales/billing')}
-            className="w-full py-2 bg-[#003c90] text-white text-[12px] font-semibold rounded flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
+            className="sidebar-quick-btn w-full py-2 bg-[#003c90] text-white text-[12px] font-semibold rounded flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
           >
             <span className="material-symbols-outlined text-[16px]">point_of_sale</span>
             Quick Billing (Alt+S→F)
@@ -503,8 +504,8 @@ export default function Layout() {
         <nav className="flex-1 overflow-y-auto py-2">
           <NavLink to="/dashboard" className={({ isActive }) =>
             `flex items-center gap-2 px-4 py-2 text-[12px] font-semibold transition-all ${
-              isFocused(0) ? 'bg-yellow-100 ring-2 ring-yellow-400' : ''
-            } ${isActive ? 'text-[#003c90] bg-blue-50 border-r-2 border-[#003c90]' : 'text-[#434653] hover:bg-[#f2f4f6]'}`
+              isFocused(0) ? 'bg-yellow-100 ring-2 ring-yellow-400 text-slate-900' : ''
+            } ${isActive ? 'sidebar-nav-active text-[#003c90] bg-[#003c90]/10 border-r-2 border-[#003c90]' : 'sidebar-nav-item text-[#434653] hover:bg-[#f2f4f6]'}`
           }>
             <span className="material-symbols-outlined text-[18px]">dashboard</span>
             Dashboard
@@ -519,8 +520,8 @@ export default function Layout() {
               <div key={item.label}>
                 <button
                   onClick={() => setOpenMenu(openMenu === item.label ? '' : item.label)}
-                  className={`w-full flex items-center justify-between px-4 py-2 text-[12px] font-semibold text-[#434653] hover:bg-[#f2f4f6] transition-colors ${
-                    isFocused(parentIndex) ? 'bg-yellow-100 ring-2 ring-yellow-400' : ''
+                  className={`sidebar-nav-item w-full flex items-center justify-between px-4 py-2 text-[12px] font-semibold text-[#434653] hover:bg-[#f2f4f6] transition-colors ${
+                    isFocused(parentIndex) ? 'bg-yellow-100 ring-2 ring-yellow-400 text-slate-900' : ''
                   }`}
                 >
                   <span className="flex items-center gap-2">
@@ -532,7 +533,7 @@ export default function Layout() {
                   </span>
                 </button>
                 {openMenu === item.label && (
-                  <div className="bg-[#f7f9fb] border-l-2 border-[#c3c6d5] ml-4">
+                  <div className="sidebar-submenu bg-[#f7f9fb] border-l-2 border-[#c3c6d5] ml-4">
                     {item.children.map((child, childIdx) => {
                       const childIndex = parentIndex + 1 + childIdx
                       
@@ -540,8 +541,8 @@ export default function Layout() {
                         <NavLink key={child.path} to={child.path}
                           className={({ isActive }) =>
                             `flex items-center gap-2 px-4 py-2 text-[11px] transition-all ${
-                              isFocused(childIndex) ? 'bg-yellow-100 ring-2 ring-yellow-400' : ''
-                            } ${isActive ? 'text-[#003c90] font-bold bg-blue-50 border-r-2 border-[#003c90]' : 'text-[#434653] hover:bg-[#eceef0] font-medium'}`
+                              isFocused(childIndex) ? 'bg-yellow-100 ring-2 ring-yellow-400 text-slate-900' : ''
+                            } ${isActive ? 'sidebar-nav-active text-[#003c90] font-bold bg-[#003c90]/10 border-r-2 border-[#003c90]' : 'sidebar-nav-item text-[#434653] hover:bg-[#eceef0] font-medium'}`
                           }
                         >
                           <span className="material-symbols-outlined text-[15px]">{child.icon}</span>
@@ -557,14 +558,14 @@ export default function Layout() {
 
           {/* Dedicated Activity Logs Section below Settings */}
           {canAccessLogs && (
-            <div className="pt-1 mt-1 border-t border-[#c3c6d5]/60">
+            <div className="pt-1 mt-1 border-t border-[#c3c6d5]/60 sidebar-divider">
               <NavLink
                 to="/logs"
                 className={({ isActive }) =>
                   `flex items-center gap-2 px-4 py-2 text-[12px] font-semibold transition-all ${
                     isActive
-                      ? 'text-[#003c90] font-bold bg-blue-50 border-r-2 border-[#003c90]'
-                      : 'text-[#434653] hover:bg-[#f2f4f6]'
+                      ? 'sidebar-nav-active text-[#003c90] font-bold bg-[#003c90]/10 border-r-2 border-[#003c90]'
+                      : 'sidebar-nav-item text-[#434653] hover:bg-[#f2f4f6]'
                   }`
                 }
               >
@@ -576,21 +577,21 @@ export default function Layout() {
         </nav>
 
         {/* User info + credentials + logout */}
-        <div className="border-t border-[#c3c6d5] px-4 py-3">
+        <div className="border-t border-[#c3c6d5] sidebar-divider px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex-1 min-w-0 pr-2">
-              <p className="text-[12px] font-bold text-[#191c1e] truncate">{user?.full_name}</p>
-              <p className="text-[10px] text-[#737784] capitalize truncate">@{user?.username} ({user?.role})</p>
+              <p className="sidebar-user-name text-[12px] font-bold text-[#191c1e] truncate">{user?.full_name}</p>
+              <p className="sidebar-user-meta text-[10px] text-[#737784] capitalize truncate">@{user?.username} ({user?.role})</p>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button 
                 onClick={openAccountModal} 
                 title="Change Username & Password"
-                className="p-1.5 text-[#003c90] hover:bg-blue-50 rounded transition-colors">
+                className="sidebar-icon-btn p-1.5 text-[#003c90] hover:bg-[#003c90]/10 rounded transition-colors">
                 <span className="material-symbols-outlined text-[18px]">key</span>
               </button>
               <button onClick={logout} title="Sign Out"
-                className="p-1.5 text-[#ba1a1a] hover:bg-red-50 rounded transition-colors">
+                className="sidebar-icon-btn p-1.5 text-[#ba1a1a] hover:bg-red-50 rounded transition-colors">
                 <span className="material-symbols-outlined text-[18px]">logout</span>
               </button>
             </div>
@@ -609,6 +610,8 @@ export default function Layout() {
             <span className="font-semibold text-[#003c90]">Main Branch</span>
           </div>
           <div className="flex items-center gap-4 text-[11px] text-[#434653]">
+            <ThemeQuickSwitcher />
+            <span className="text-[#c3c6d5]">|</span>
             <span className="font-mono">{clock}</span>
             <span className="text-[#c3c6d5]">|</span>
             <span className="font-semibold text-[#003c90]">{appVersion}</span>
@@ -692,6 +695,127 @@ export default function Layout() {
           </div>
         </form>
       </Modal>
+    </div>
+  )
+}
+
+function ThemeQuickSwitcher() {
+  const [open, setOpen] = useState(false)
+  const [color, setColor] = useState(getSavedThemeColor())
+  const [sidebarStyle, setSidebarStyle] = useState(getSavedSidebarStyle())
+  const [surfaceStyle, setSurfaceStyle] = useState(getSavedSurfaceStyle())
+
+  useEffect(() => {
+    const onChange = (e) => setColor(e.detail)
+    const onSidebar = (e) => setSidebarStyle(e.detail)
+    const onSurface = (e) => setSurfaceStyle(e.detail)
+    window.addEventListener('medisoft-theme-change', onChange)
+    window.addEventListener('medisoft-sidebar-change', onSidebar)
+    window.addEventListener('medisoft-surface-change', onSurface)
+    return () => {
+      window.removeEventListener('medisoft-theme-change', onChange)
+      window.removeEventListener('medisoft-sidebar-change', onSidebar)
+      window.removeEventListener('medisoft-surface-change', onSurface)
+    }
+  }, [])
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        title="Change Theme Color"
+        className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#f2f4f6] transition-colors text-[11px] font-semibold text-[#434653]"
+      >
+        <span className="material-symbols-outlined text-[15px] text-[#003c90]">palette</span>
+        <span className="w-2.5 h-2.5 rounded-full border border-black/15" style={{ backgroundColor: color }} />
+        <span>Theme</span>
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-[#c3c6d5] rounded-xl shadow-xl z-50 p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-[#003c90] uppercase tracking-wide">Theme Color</span>
+              <button
+                type="button"
+                onClick={() => { applyThemeColor('#003c90'); applySidebarStyle('themed'); applySurfaceStyle('dark') }}
+                className="text-[10px] font-semibold text-[#737784] hover:text-[#003c90]"
+              >
+                Reset
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {THEME_PRESETS.map(p => {
+                const active = color.toLowerCase() === p.color.toLowerCase()
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => { applyThemeColor(p.color); setOpen(false) }}
+                    className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] font-semibold text-left transition-all ${
+                      active ? 'border-[#003c90] bg-[#003c90]/10 text-[#003c90]' : 'border-[#eceef0] hover:border-[#c3c6d5]'
+                    }`}
+                  >
+                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
+                    <span className="truncate">{p.name.split(' ').pop()}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <label className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-[#c3c6d5] text-[11px] font-semibold cursor-pointer hover:border-[#003c90]">
+              <span>Custom Color</span>
+              <input
+                type="color"
+                value={color}
+                onChange={e => applyThemeColor(e.target.value)}
+                className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+              />
+            </label>
+
+            <div className="pt-1.5 border-t border-[#eceef0] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-bold text-[#737784] uppercase">Screen</span>
+                <div className="inline-flex rounded-md border border-[#c3c6d5] overflow-hidden text-[10.5px] font-bold">
+                  {[['dark', 'Dark'], ['tinted', 'Tinted'], ['light', 'Light']].map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => applySurfaceStyle(val)}
+                      className={`px-2 py-0.5 ${surfaceStyle === val ? 'bg-[#003c90] text-white' : 'bg-white text-[#434653]'}`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-bold text-[#737784] uppercase">Sidebar</span>
+                <div className="inline-flex rounded-md border border-[#c3c6d5] overflow-hidden text-[10.5px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => applySidebarStyle('themed')}
+                    className={`px-2 py-0.5 ${sidebarStyle === 'themed' ? 'bg-[#003c90] text-white' : 'bg-white text-[#434653]'}`}
+                  >
+                    Colored
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySidebarStyle('light')}
+                    className={`px-2 py-0.5 ${sidebarStyle === 'light' ? 'bg-[#003c90] text-white' : 'bg-white text-[#434653]'}`}
+                  >
+                    Light
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

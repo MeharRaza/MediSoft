@@ -130,7 +130,7 @@ export function Table({ columns, data, emptyMsg = 'No data found' }) {
   )
 }
 
-export function Modal({ open, onClose, title, children, width = 'max-w-lg' }) {
+export function Modal({ open, onClose, title, children, width = 'max-w-lg', zIndex = 'z-50' }) {
   // ESC key handler
   React.useEffect(() => {
     if (!open) return
@@ -149,7 +149,7 @@ export function Modal({ open, onClose, title, children, width = 'max-w-lg' }) {
   
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+    <div className={`fixed inset-0 ${zIndex} flex items-center justify-center bg-black/40 backdrop-blur-sm`} onClick={onClose}>
       <div className={`bg-white rounded-xl shadow-2xl w-full ${width} mx-4 max-h-[90vh] overflow-y-auto`} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#c3c6d5]">
           <h3 className="text-[16px] font-bold text-[#003c90]" style={{ fontFamily: 'Hanken Grotesk' }}>{title}</h3>

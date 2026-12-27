@@ -1890,17 +1890,6 @@ export default function FastBilling() {
                 </div>
               )}
             </div>
-            {canViewProfit && (
-              <div className="flex justify-between items-center py-1.5 border-b border-[#eceef0]">
-                <span className="text-[#737784] font-medium flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[14px] text-green-600">trending_up</span>
-                  Profit
-                </span>
-                <span className={`font-mono font-semibold ${finalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  PKR {fmt(finalProfit)}
-                </span>
-              </div>
-            )}
             
             {/* Zero Stock Warning */}
             {items.some(item => item.stock <= 0 || item.qty === 0) && (
@@ -1965,6 +1954,14 @@ export default function FastBilling() {
               </span>
               <span className={`font-mono font-bold text-[18px] ${change >= 0 ? 'text-green-700' : 'text-red-700'}`}>
                 PKR {fmt(Math.abs(change))}
+              </span>
+            </div>
+          )}
+
+          {canViewProfit && (
+            <div className="flex justify-end items-center pt-1 text-[12px]">
+              <span className="font-mono font-semibold text-[#191c1e]">
+                PKR {fmt(finalProfit)}
               </span>
             </div>
           )}

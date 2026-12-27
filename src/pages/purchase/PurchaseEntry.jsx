@@ -101,10 +101,23 @@ export default function PurchaseEntry() {
   // Ref to store handleSave function for keyboard shortcuts
   const handleSaveRef = useRef(null)
   
+  // Helper to ignore empty held purchases (no supplier and no entered products)
+  const isNonEmptyHeldPurchase = (p) => {
+    if (!p) return false
+    const hasSupplier = Boolean(p.form?.supplier_id)
+    const hasItem = Array.isArray(p.items) && p.items.some(i => i.product_id || (i.product_name && i.product_name.trim() !== ''))
+    return hasSupplier || hasItem
+  }
+
   // Hold Purchase Entry System (with localStorage persistence)
   const [heldPurchases, setHeldPurchases] = useState(() => {
-    const saved = localStorage.getItem('purchaseEntry_heldPurchases')
-    return saved ? JSON.parse(saved) : []
+    try {
+      const saved = localStorage.getItem('purchaseEntry_heldPurchases')
+      const parsed = saved ? JSON.parse(saved) : []
+      return Array.isArray(parsed) ? parsed.filter(isNonEmptyHeldPurchase) : []
+    } catch {
+      return []
+    }
   })
   const [currentPurchaseIndex, setCurrentPurchaseIndex] = useState(-1)
   
@@ -138,9 +151,9 @@ export default function PurchaseEntry() {
       
       console.log('📦 Current items count:', currentItems.length)
       
-      // NO VALIDATION - Save even if empty (just like Fast Billing empty cart issue you wanted)
-      // Only skip if items array is completely empty AND it's not a held purchase
-      const shouldSave = currentItems.length > 0 || currentIndex >= 0
+      // Only auto-hold if user actually entered a supplier or at least one product, or is editing an existing held purchase
+      const hasActualData = currentItems.some(i => i.product_id || (i.product_name && i.product_name.trim() !== '')) || Boolean(currentForm.supplier_id)
+      const shouldSave = hasActualData || currentIndex >= 0
       
       console.log('✅ Should save:', shouldSave)
       
@@ -177,12 +190,18 @@ export default function PurchaseEntry() {
   // Load held purchase on mount if available - REMOVED AUTO-LOAD
   // User will manually navigate to held purchases
   useEffect(() => {
-    // Just load the held purchases from localStorage, don't auto-restore
-    const saved = localStorage.getItem('purchaseEntry_heldPurchases')
-    if (saved) {
-      const purchases = JSON.parse(saved)
-      setHeldPurchases(purchases)
-    }
+    // Load non-empty held purchases from localStorage, cleaning out any old blank entries
+    try {
+      const saved = localStorage.getItem('purchaseEntry_heldPurchases')
+      if (saved) {
+        const purchases = JSON.parse(saved)
+        const clean = Array.isArray(purchases) ? purchases.filter(isNonEmptyHeldPurchase) : []
+        setHeldPurchases(clean)
+        if (clean.length !== (Array.isArray(purchases) ? purchases.length : 0)) {
+          localStorage.setItem('purchaseEntry_heldPurchases', JSON.stringify(clean))
+        }
+      }
+    } catch {}
   }, []) // Only run once on mount
 
   useEffect(() => { 

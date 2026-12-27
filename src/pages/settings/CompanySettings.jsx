@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { api } from '../../lib/api'
 import { PageHeader, Card, Btn, Input, Select, Modal } from '../../components/ui'
+import { THEME_PRESETS, getSavedThemeColor, applyThemeColor } from '../../lib/theme'
 
 const CURRENCIES = [{ value: 'PKR', label: 'PKR — Pakistani Rupee' }, { value: 'USD', label: 'USD — US Dollar' }, { value: 'AED', label: 'AED — UAE Dirham' }]
 const isElectron = typeof window !== 'undefined' && window.api
@@ -22,6 +23,13 @@ export default function CompanySettings() {
   const [activatingKey, setActivatingKey] = useState(false)
   const [keyError, setKeyError] = useState('')
   const [keySuccess, setKeySuccess] = useState('')
+  const [themeColor, setThemeColor] = useState(getSavedThemeColor())
+
+  useEffect(() => {
+    const onThemeChange = (e) => setThemeColor(e.detail)
+    window.addEventListener('medisoft-theme-change', onThemeChange)
+    return () => window.removeEventListener('medisoft-theme-change', onThemeChange)
+  }, [])
 
   const handleActivateNewKey = async (e) => {
     if (e) e.preventDefault()
@@ -356,6 +364,53 @@ export default function CompanySettings() {
                   <p>• Keep backups on USB or cloud for safety</p>
                 </div>
               </div>
+            </div>
+          </Card>
+
+          {/* Theme Color Scheme */}
+          <Card className="p-5 mt-4">
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#eceef0]">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] text-[#003c90]">palette</span>
+                <h3 className="text-[14px] font-bold text-[#003c90]">Theme Color Scheme</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => applyThemeColor('#003c90')}
+                className="text-[11px] font-semibold text-[#737784] hover:text-[#003c90]"
+              >
+                Reset Default
+              </button>
+            </div>
+            <p className="text-[11.5px] text-[#737784] mb-3">
+              Choose a color preset or pick any custom accent color for buttons, headers, and highlights across the app.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {THEME_PRESETS.map(p => {
+                const active = themeColor.toLowerCase() === p.color.toLowerCase()
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyThemeColor(p.color)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-all ${
+                      active ? 'border-[#003c90] bg-[#003c90]/10 text-[#003c90]' : 'border-[#c3c6d5] bg-white text-[#434653] hover:border-[#003c90]'
+                    }`}
+                  >
+                    <span className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ backgroundColor: p.color }} />
+                    {p.name}
+                  </button>
+                )
+              })}
+              <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#c3c6d5] bg-white text-[11.5px] font-semibold text-[#434653] cursor-pointer hover:border-[#003c90]">
+                <input
+                  type="color"
+                  value={themeColor}
+                  onChange={e => applyThemeColor(e.target.value)}
+                  className="w-5 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                />
+                Custom Color
+              </label>
             </div>
           </Card>
         </div>

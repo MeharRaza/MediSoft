@@ -71,7 +71,18 @@ module.exports = (ipcMain) => {
           // Update existing product prices (use original purchase_price for trade_price display)
           db.prepare('UPDATE products SET trade_price=?,sale_price=?,updated_at=datetime(\'now\') WHERE id=?')
             .run(item.purchase_price||0, item.sale_price||item.purchase_price||0, productId)
-          console.log(`✅ Product prices updated`)
+          // Sync latest sale_price to all active batches and recalculate their profit_percent from their own purchase_price
+          const newSalePrice = item.sale_price || item.purchase_price || 0
+          db.prepare(`
+            UPDATE purchase_items
+            SET sale_price = ?,
+                profit_percent = CASE
+                  WHEN ? > 0 THEN ((? - purchase_price) / ?) * 100 - COALESCE((SELECT gst_tax_percent FROM purchases WHERE id = purchase_items.purchase_id), 0)
+                  ELSE profit_percent
+                END
+            WHERE product_id = ? AND qty > qty_sold
+          `).run(newSalePrice, newSalePrice, newSalePrice, newSalePrice, productId)
+          console.log(`✅ Product prices updated & active batches synced to latest sale_price`)
         }
         
         // Insert into purchase_items (no batch creation - direct tracking)
